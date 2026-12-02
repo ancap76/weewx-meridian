@@ -6,7 +6,7 @@
 
 **Meridian** is an instrument-panel dashboard skin for [WeeWX](https://weewx.com) 5.1+. It's a refined dark page of grouped tiles. Each tile has one main instrument (an arc gauge, compass, chart or map) and a short ledger of stats below it.
 
-- **Current conditions:** a large temperature with a weather icon, a temperature sparkline since midnight, and humidity, dew point, cloud base and cloud cover.
+- **Current conditions:** a large temperature with a weather icon, a temperature sparkline since midnight (hover or tap it to read the time and temperature at any point), and humidity, dew point, cloud base and cloud cover.
 - **Forecast:** a plain-language summary of the next three hours, then five days with icons, temperature range bars, chance of rain and wind.
 - **Wind · pressure · water:** wind compass, barometer and humidity arc gauges, and rain with a 7-day bar chart.
 - **Sun · sky · energy:** solar radiation gauge with hours of sunshine, UV on the EPA scale, sun arc, moon phase, solar power flow, and an Earth day/night map.

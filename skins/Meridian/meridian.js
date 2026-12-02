@@ -6,6 +6,7 @@
  *    mph/km/h, inHg/hPa or in/mm converts them all. Saved per browser.
  *  - Clock with station time, and a stale indicator when the station stops updating.
  *  - Drag tiles (or use arrow keys on a tile's handle) to rearrange each section.
+ *  - Hover (or touch, or arrow keys) the temperature line to read time and temperature.
  * No dependencies.
  */
 (function () {
@@ -341,6 +342,88 @@
   document.addEventListener("keydown", function (e) {
     var grip = e.target.closest && e.target.closest(".grip");
     if (grip) keyMove(e, grip.closest("[data-tile]"));
+  });
+
+  // ------------------------------------------------- temperature read-out
+
+  // Hover, touch-drag or arrow keys on the sparkline show time and temperature
+  // at that point. Delegated, because tiles are replaced on every refresh.
+  var spIndex = new WeakMap();
+
+  function series(plot) {
+    try { return JSON.parse(plot.getAttribute("data-series")); } catch (e) { return null; }
+  }
+
+  function showPoint(plot, i) {
+    var s = series(plot);
+    if (!s || !s.p.length) return;
+    i = Math.max(0, Math.min(s.p.length - 1, i));
+    spIndex.set(plot, i);
+    var pt = s.p[i];
+    var x = pt[0] / s.n * 100, y = (1 - (pt[1] - s.lo) / (s.hi - s.lo)) * 100;
+    var cursor = $(".sp-cursor", plot), dot = $(".sp-dot", plot), tip = $(".sp-tip", plot);
+    cursor.style.left = dot.style.left = x + "%";
+    dot.style.top = y + "%";
+    var to = target(s.u);
+    var d = new Date((s.s + pt[0] + (+document.body.getAttribute("data-tz") || 0)) * 1000);
+    tip.innerHTML = "<i>" + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + "</i>" +
+      format(convert(pt[1], s.u, to), to, true);
+    // Keep the label inside the tile near the edges.
+    var w = plot.getBoundingClientRect().width, half = 52;
+    tip.style.left = Math.max(half, Math.min(w - half, x / 100 * w)) + "px";
+    cursor.hidden = dot.hidden = tip.hidden = false;
+  }
+
+  function hidePoint(plot) {
+    $$(".sp-cursor, .sp-dot, .sp-tip", plot).forEach(function (el) { el.hidden = true; });
+  }
+
+  function nearest(plot, clientX) {
+    var s = series(plot);
+    if (!s) return -1;
+    var r = plot.getBoundingClientRect();
+    var t = Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * s.n;
+    var best = 0, dist = Infinity;
+    for (var i = 0; i < s.p.length; i++) {
+      var dd = Math.abs(s.p[i][0] - t);
+      if (dd < dist) { dist = dd; best = i; }
+    }
+    return best;
+  }
+
+  document.addEventListener("pointermove", function (e) {
+    var plot = e.target.closest && e.target.closest(".spark-plot[data-series]");
+    $$(".spark-plot[data-series]").forEach(function (p) {
+      if (p !== plot && p !== document.activeElement) hidePoint(p);
+    });
+    if (plot) showPoint(plot, nearest(plot, e.clientX));
+  });
+  // A tap on a touch screen shows the point under the finger.
+  document.addEventListener("pointerdown", function (e) {
+    var plot = e.target.closest && e.target.closest(".spark-plot[data-series]");
+    if (plot) showPoint(plot, nearest(plot, e.clientX));
+  });
+  document.addEventListener("keydown", function (e) {
+    var plot = e.target.closest && e.target.closest(".spark-plot[data-series]");
+    if (!plot) return;
+    var s = series(plot), i = spIndex.has(plot) ? spIndex.get(plot) : s.p.length - 1;
+    var step = e.shiftKey ? 12 : 1;
+    if (e.key === "ArrowLeft") i -= step;
+    else if (e.key === "ArrowRight") i += step;
+    else if (e.key === "Home") i = 0;
+    else if (e.key === "End") i = s.p.length - 1;
+    else if (e.key === "Escape") { hidePoint(plot); return; }
+    else return;
+    e.preventDefault();
+    showPoint(plot, i);
+  });
+  document.addEventListener("focusin", function (e) {
+    if (e.target.matches && e.target.matches(".spark-plot[data-series]")) {
+      showPoint(e.target, spIndex.has(e.target) ? spIndex.get(e.target) : series(e.target).p.length - 1);
+    }
+  });
+  document.addEventListener("focusout", function (e) {
+    if (e.target.matches && e.target.matches(".spark-plot[data-series]")) hidePoint(e.target);
   });
 
   // ---------------------------------------------------------------- start

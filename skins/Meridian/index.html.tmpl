@@ -105,7 +105,11 @@
       $icon($n.get('icon'), 'wx wx-big')
     </div>
     <div class="spark">
-      <svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-label="Temperature since midnight" role="img"><polyline points="$n.get('spark', {}).get('points', '')"/></svg>
+      <div class="spark-plot"#if $n.get('spark', {}).get('series')# data-series="$m.e($n.spark.series)" tabindex="0" title="Hover or use the arrow keys to read the temperature"#end if#>
+        <svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-label="Temperature since midnight" role="img"><polyline points="$n.get('spark', {}).get('points', '')"/></svg>
+        <span class="sp-cursor" hidden></span><span class="sp-dot" hidden></span>
+        <span class="sp-tip" role="status" aria-live="polite" hidden></span>
+      </div>
       <div class="spark-x">
       #for $l in $n.get('spark', {}).get('labels', [])
         <span style="left:$l.x%"#if $l.get('end')# class="end"#end if#>$l.t</span>

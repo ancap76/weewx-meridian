@@ -37,7 +37,7 @@ from weeutil.weeutil import archiveDaySpan, option_as_list, to_bool, to_float, t
 
 log = logging.getLogger(__name__)
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 AU_KM = 149597870.7
 
@@ -604,6 +604,10 @@ class MeridianModel:
             return out
         step = max(1, len(pts) // 150)
         pts = pts[::step] + ([pts[-1]] if (len(pts) - 1) % step else [])
+        # Convert to display units so the hover read-out matches the rest of the page.
+        dbunit, group = weewx.units.getStandardUnitType(self.dbm.std_unit_system, 'outTemp')
+        unit = self.conv.group_unit_dict.get(group, dbunit)
+        pts = [(t, weewx.units.convert(ValueTuple(v, dbunit, group), unit)[0]) for t, v in pts]
         vals = [v for _, v in pts]
         lo, hi = min(vals), max(vals)
         pad = max((hi - lo) * 0.12, 0.5)
@@ -617,6 +621,11 @@ class MeridianModel:
                 labels.append({'x': round(x * 100, 1), 't': '%02d:00' % h})
         labels.append({'x': 100, 't': 'now', 'end': True})
         out['labels'] = labels
+        # Series for the hover read-out: times relative to start, values in display units.
+        out['series'] = json.dumps({'u': unit, 's': int(start), 'n': int(span),
+                                    'lo': round(lo, 3), 'hi': round(hi, 3),
+                                    'p': [[int(t - start), round(v, 2)] for t, v in pts]},
+                                   separators=(',', ':'))
         return out
 
     def _forecast(self):

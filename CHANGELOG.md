@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-02
+
+- Temperature sparkline read-out: hover (or tap/drag on touch screens) to see the time
+  and temperature at that point, with a crosshair and a dot on the line. Keyboard: focus the
+  chart and use ←/→ (Shift for an hour at a time), Home/End, Esc. Follows the °F/°C toggle.
+
 ## 1.0.0 — 2026-12-02
 
 First release.
