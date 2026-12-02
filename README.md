@@ -1,5 +1,9 @@
 # weewx-meridian
 
+![Meridian dashboard](docs/screenshot.png)
+
+*Meridian at 1440 px wide, shown with simulated station data.*
+
 **Meridian** is an instrument-panel dashboard skin for [WeeWX](https://weewx.com) 5.1+. It's a refined dark page of grouped tiles. Each tile has one main instrument (an arc gauge, compass, chart or map) and a short ledger of stats below it.
 
 - **Current conditions:** a large temperature with a weather icon, a temperature sparkline since midnight, and humidity, dew point, cloud base and cloud cover.
