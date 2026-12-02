@@ -1,0 +1,8 @@
+{
+  "generated": 1796154580,
+  "source": "open-meteo",
+  "units": "microgram_per_meter_cubed",
+  "current": {"o3": 63.0, "no2": 1.9, "so2": 1.6, "co": 142.0, "nh3": 0.0, "pm2_5": 4.2, "pm10_0": 6.1, "aod": 0.08, "us_aqi": 21},
+  "pollen_source": "google",
+  "pollen": {"grass": {"level": "None", "value": 0}, "tree": {"level": "None", "value": 0}, "weed": {"level": "Low", "value": 1}}
+}

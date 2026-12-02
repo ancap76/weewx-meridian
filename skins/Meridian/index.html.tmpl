@@ -1,0 +1,378 @@
+## Meridian skin for weewx: instrument-panel dashboard.
+## Rendered entirely on the server. meridian.js re-fetches this page to refresh
+## tiles in place, and converts every <span class="q"> when units are switched.
+#encoding UTF-8
+##
+## ---------------------------------------------------------------- macros
+#def grip($label)
+<button type="button" class="grip" aria-label="Move $label tile" title="Drag to rearrange"><svg viewBox="0 0 8 14" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg></button>
+#end def
+#def head($title, $right='')
+<header class="t-head"><h3>$title</h3><span class="t-meta">$right</span>$grip($title)</header>
+#end def
+#def stats($list)
+<dl class="stats">
+#for $s in $list
+<div><dt>$s.k</dt><dd>$s.h</dd></div>
+#end for
+</dl>
+#end def
+#def gauge($dash, $color, $center, $sub)
+<div class="gauge">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M21.72 78.28 A40 40 0 1 1 78.28 78.28" class="g-track"/>
+    <path d="M21.72 78.28 A40 40 0 1 1 78.28 78.28" class="g-fill" style="stroke:$color;stroke-dasharray:$dash"/>
+  </svg>
+  <div class="g-center"><span class="g-v">$center</span><span class="g-s">$sub</span></div>
+</div>
+#end def
+#def icon($name, $cls='wx')
+#if $name
+<svg class="$cls" aria-hidden="true"><use href="#i-$name"/></svg>
+#else
+<span class="$cls wx-none"></span>
+#end if
+#end def
+##
+#set $h = $m.header
+#set $n = $m.now
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e1419">
+<title>$m.e($h.get('name', 'Weather')) · $m.fmt($n.get('temp'), 'deg')</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/IBMPlexSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexMono-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="$m.asset('meridian.css')">
+</head>
+<body data-record="$h.get('record_ts', 0)" data-interval="$h.get('interval', 300)" data-tz="$h.get('tz_offset', 0)" data-refresh="$h.get('refresh', 60)">
+
+## ------------------------------------------------------------ icon sprite
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g>
+    <path id="i-cloudshape" d="M7.5 18.5h9.2a3.8 3.8 0 0 0 .4-7.6 5.3 5.3 0 0 0-10.2 1.4A3.1 3.1 0 0 0 7.5 18.5z"/>
+  </defs>
+  <symbol id="i-clear-day" viewBox="0 0 24 24"><use href="#i-sun" class="ic-sun"/></symbol>
+  <symbol id="i-clear-night" viewBox="0 0 24 24"><path class="ic-moon" d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/></symbol>
+  <symbol id="i-partly-day" viewBox="0 0 24 24"><g class="ic-sun" transform="translate(-3.2 -3.4) scale(.78)"><use href="#i-sun"/></g><use href="#i-cloudshape" class="ic-cloud" transform="translate(2.4 1.2) scale(.9)"/></symbol>
+  <symbol id="i-partly-night" viewBox="0 0 24 24"><path class="ic-moon" transform="translate(-3 -3) scale(.75)" d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/><use href="#i-cloudshape" class="ic-cloud" transform="translate(2.4 1.2) scale(.9)"/></symbol>
+  <symbol id="i-cloudy" viewBox="0 0 24 24"><use href="#i-cloudshape" class="ic-cloud"/></symbol>
+  <symbol id="i-fog" viewBox="0 0 24 24"><use href="#i-cloudshape" class="ic-cloud" transform="translate(0 -3)"/><path class="ic-line" d="M5 19h14M7 22h10"/></symbol>
+  <symbol id="i-drizzle" viewBox="0 0 24 24"><use href="#i-cloudshape" class="ic-cloud" transform="translate(0 -3.5)"/><path class="ic-rain" d="M9 18.5v1.2M13 18.5v1.2M11 21.5v1M15 21.5v1"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><use href="#i-cloudshape" class="ic-cloud" transform="translate(0 -3.5)"/><path class="ic-rain" d="M9 17.8l-1.2 3.4M12.6 17.8l-1.2 3.4M16.2 17.8l-1.2 3.4"/></symbol>
+  <symbol id="i-sleet" viewBox="0 0 24 24"><use href="#i-cloudshape" class="ic-cloud" transform="translate(0 -3.5)"/><path class="ic-rain" d="M9 17.8l-1.2 3.4M16.2 17.8l-1.2 3.4"/><circle class="ic-snow" cx="12.4" cy="20" r="1"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 24 24"><use href="#i-cloudshape" class="ic-cloud" transform="translate(0 -3.5)"/><circle class="ic-snow" cx="8.5" cy="19" r="1"/><circle class="ic-snow" cx="12.5" cy="21" r="1"/><circle class="ic-snow" cx="16" cy="19" r="1"/></symbol>
+  <symbol id="i-thunder" viewBox="0 0 24 24"><use href="#i-cloudshape" class="ic-cloud" transform="translate(0 -3.5)"/><path class="ic-bolt" d="M12.8 15.5l-2.6 4h3l-1.8 3.6"/></symbol>
+</svg>
+
+<div class="page">
+
+## ---------------------------------------------------------------- header
+<header class="top">
+  <div class="id">
+    <h1>$m.e($h.get('name', ''))</h1>
+    <span class="sub">#if $h.get('place')#$m.e($h.place) · #end if#$h.get('coords', '') · $m.q($h.get('altitude'), True)</span>
+  </div>
+  <nav class="nav" aria-label="Pages">
+    <a class="on" href="./" aria-current="page">Now</a>
+    #for $l in $m.nav
+    <a href="$m.e($l.url)">$m.e($l.label)</a>
+    #end for
+  </nav>
+  <div class="top-right">
+    <div class="seg" data-sys="temp" role="group" aria-label="Temperature unit" hidden><button type="button" data-val="degree_F">°F</button><button type="button" data-val="degree_C">°C</button></div>
+    <div class="live" data-f="live"><span class="dot"></span><span data-f="clock">$h.get('date', '') · $h.get('time', '')</span></div>
+  </div>
+</header>
+
+<main>
+## ---------------------------------------------------------------- row 1
+<section class="grid grid-top" data-grid="top">
+
+  <article class="tile span-5" data-tile="now">
+    $head('Current conditions', 'updated ' + $n.get('updated', '—'))
+    <div class="now-main">
+      <div class="now-left">
+        <span class="now-temp">$m.q($n.get('temp'), 'deg')</span>
+        <span class="now-cond">#if $n.get('condition')#$m.e($n.condition) · #end if#feels like $m.q($n.get('feels'), 'deg')</span>
+        <span class="now-hl">H $m.q($n.get('hi'), 'deg') · L $m.q($n.get('lo'), 'deg')#if $n.get('trend', {}).get('v') is not None# · $n.arrow $m.q($n.trend, 'deg')/h#end if#</span>
+      </div>
+      $icon($n.get('icon'), 'wx wx-big')
+    </div>
+    <div class="spark">
+      <svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-label="Temperature since midnight" role="img"><polyline points="$n.get('spark', {}).get('points', '')"/></svg>
+      <div class="spark-x">
+      #for $l in $n.get('spark', {}).get('labels', [])
+        <span style="left:$l.x%"#if $l.get('end')# class="end"#end if#>$l.t</span>
+      #end for
+      </div>
+    </div>
+    <dl class="quad">
+    #for $s in $n.get('stats', [])
+      <div><dt>$s.k</dt><dd>$s.h</dd></div>
+    #end for
+    </dl>
+  </article>
+
+  #set $fc = $m.forecast
+  <article class="tile span-7" data-tile="forecast">
+    $head('Forecast', ('issued ' + $fc.issued) if $fc.get('available') else 'no forecast data')
+    #if $fc.get('summary')
+    <p class="fc-text">$fc.summary</p>
+    #end if
+    #if not $fc.get('days')
+    <div class="placeholder"><span>The forecast appears after the first <code>meridian_fetch</code> run.</span></div>
+    #end if
+    <div class="fc">
+    #for $d in $fc.get('days', [])
+      <div class="fc-row">
+        <span class="fc-d">$d.d</span>
+        $icon($d.icon, 'wx wx-sm')
+        <span class="fc-c">$m.e($d.cond)</span>
+        <span class="fc-lo">$m.q($d.lo, 'deg')</span>
+        <div class="fc-bar"><div style="left:$d.left%;width:$d.width%"></div></div>
+        <span class="fc-hi">$m.q($d.hi, 'deg')</span>
+        <span class="fc-p">$d.pop</span>
+        <span class="fc-w">$d.wdir $m.q($d.wind)</span>
+      </div>
+    #end for
+    </div>
+  </article>
+</section>
+
+## ---------------------------------------------------------------- wind · pressure · water
+<h2 class="section" style="--c:#6cc3d5"><span>Wind · pressure · water</span></h2>
+<section class="grid" data-grid="water">
+
+  #set $w = $m.wind
+  <article class="tile" data-tile="wind">
+    $head('Wind', $m.ul($w.get('speed')))
+    <div class="t-main">
+      <div class="gauge compass">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="42" class="c-ring"/>
+          <circle cx="50" cy="50" r="42" class="c-ticks"/>
+          <g class="c-needle" style="transform:rotate(${w.get('dir') or 0}deg)#if $w.get('dir') is None#;opacity:0#end if#"><path d="M50 4 L55 16 L45 16 Z"/></g>
+        </svg>
+        <span class="c-n">N</span>
+        <div class="g-center"><span class="g-v">$m.q($w.get('speed'))</span><span class="g-s">$w.get('ordinal', '')#if $w.get('dir') is not None# $w.dir°#end if#</span></div>
+      </div>
+      <div class="big"><span class="big-v">$m.q($w.get('gust'))</span><span class="big-k">gust</span></div>
+    </div>
+    $stats($w.get('stats', []))
+  </article>
+
+  #set $b = $m.baro
+  <article class="tile" data-tile="barometer">
+    $head('Barometer', $m.ul($b.get('value')))
+    <div class="t-main">
+      $gauge($b.get('dash', '0 400'), '#6cc3d5', $m.q($b.get('value')), $b.get('arrow', '') + ' ' + $b.get('trend_word', ''))
+      <div class="big"><span class="big-v">$b.get('word', '—')</span><span class="big-k">#if $b.get('trend', {}).get('v') is not None#$m.q($b.trend, True) / $b.hours#else#trend unavailable#end if#</span></div>
+    </div>
+    $stats($b.get('stats', []))
+  </article>
+
+  #set $hu = $m.hum
+  <article class="tile" data-tile="humidity">
+    $head('Humidity', '%')
+    <div class="t-main">
+      $gauge($hu.get('dash', '0 400'), '#6cc3d5', $m.q($hu.get('value')), '% RH')
+      <div class="big"><span class="big-v">$m.q($hu.get('dewpoint'), 'deg')</span><span class="big-k">dew point</span></div>
+    </div>
+    $stats($hu.get('stats', []))
+  </article>
+
+  #set $r = $m.rain
+  <article class="tile" data-tile="rain">
+    $head('Rain', $m.ul($r.get('today')))
+    <div class="t-main rain-main">
+      <div class="big rain-big"><span class="big-v blue">$m.q($r.get('today'))</span><span class="big-k">today · $m.q($r.get('rate'), True)</span></div>
+      <div class="bars">
+        <div class="bars-plot">
+        #for $bar in $r.get('bars', [])
+          <div style="height:$bar.h%" title="$bar.label: $m.fmt($bar.it, True)"></div>
+        #end for
+        </div>
+        <div class="bars-x"><span>7 days ago</span><span>today</span></div>
+      </div>
+    </div>
+    $stats($r.get('stats', []))
+  </article>
+</section>
+
+## ---------------------------------------------------------------- sun · sky · energy
+<h2 class="section" style="--c:#f5c84c"><span>Sun · sky · energy</span></h2>
+<section class="grid" data-grid="sky">
+
+  #set $so = $m.solar
+  <article class="tile" data-tile="solar">
+    $head('Solar radiation', 'W/m²')
+    <div class="t-main">
+      $gauge($so.get('dash', '0 400'), '#f5c84c', $m.q($so.get('value')), 'of ' + str($so.get('scale_max', 1200)))
+      <div class="big"><span class="big-v">$so.get('sunshine', '—')</span><span class="big-k">$so.get('sunshine_k', '')</span></div>
+    </div>
+    $stats($so.get('stats', []))
+  </article>
+
+  #set $u = $m.uv
+  <article class="tile" data-tile="uv">
+    $head('UV index', 'EPA')
+    <div class="t-main uv-main">
+      <div class="uv-line"><span class="uv-v" style="color:$u.get('color', '#8a97a5')">$u.get('value', '—')</span><span class="uv-l">$u.get('level', '')</span><span class="uv-a">· $u.get('advice', '')</span></div>
+      <div class="uv-scale">
+        <div class="uv-bar"><span#if not $u.get('has')# hidden#end if# style="left:$u.get('pct', 0)%"></span></div>
+        <div class="uv-ticks"><span>0</span><span>3</span><span>6</span><span>8</span><span>11+</span></div>
+      </div>
+    </div>
+    $stats($u.get('stats', []))
+  </article>
+
+  #set $s = $m.sun
+  <article class="tile" data-tile="sun">
+    $head('Sun', $s.get('head', ''))
+    <div class="t-main sun-main">
+      <svg viewBox="0 0 100 56" class="sun-arc" aria-hidden="true">
+        <line x1="0" y1="52" x2="100" y2="52" class="s-hor"/>
+        <path d="M6 52 A44 44 0 0 1 94 52" class="s-track"/>
+        <path d="M6 52 A44 44 0 0 1 94 52" class="s-done" style="stroke-dasharray:$s.get('dash', '0 400')"/>
+        #if $s.get('x') is not None
+        <circle cx="$s.x" cy="$s.y" r="3.6" class="s-dot"/>
+        #end if
+      </svg>
+      <div class="sun-x"><span>↑ $s.get('rise', '—')</span><span class="hi">$s.get('length', '—')</span><span>↓ $s.get('set', '—')</span></div>
+    </div>
+    $stats($s.get('stats', []))
+  </article>
+
+  #set $mo = $m.moon
+  <article class="tile" data-tile="moon">
+    $head('Moon', $mo.get('waxing', ''))
+    <div class="t-main">
+      <svg viewBox="0 0 100 100" class="moon" role="img" aria-label="$m.e($mo.get('phase_long', '')) $mo.get('fullness', '')%">
+        <circle cx="50" cy="50" r="30" class="m-dark"/>
+        <path d="$mo.get('path', '')" class="m-lit"/>
+      </svg>
+      <div class="big"><span class="big-v">$mo.get('phase', '—')</span><span class="big-k">$mo.get('fullness', '—')% illuminated</span></div>
+    </div>
+    $stats($mo.get('stats', []))
+  </article>
+
+  #set $p = $m.power
+  <article class="tile span-2" data-tile="power">
+    $head('Solar power flow', ($m.q($p.today, True) + ' generated today') if $p.get('available') and $p.get('today') else '')
+    #if $p.get('available')
+    <div class="flow">
+      <div class="node pv"><span class="n-k">PV array</span><span class="n-v">$m.q($p.pv, True)</span><span class="n-k">$p.status</span></div>
+      <div class="pipe pipe-pv#if $p.status == 'generating' then ' on' else ''#"></div>
+      <div class="node"><span class="n-k">Inverter</span><span class="n-v">#if $p.get('eff') is not None#${'%.0f' % $p.eff}%#else#—#end if#</span><span class="n-k">efficiency</span></div>
+      <div class="pipe pipe-out on"></div>
+      <div class="sinks">
+        <div class="sink"><span>Home</span><b>$m.q($p.load, True)</b></div>
+        <div class="sink#if $p.charging then ' good' else ''#"><span>Battery#if $p.get('battery_pct') is not None# ${'%.0f' % $p.battery_pct}%#end if#</span><b>$m.q($p.battery, True)</b></div>
+        <div class="sink"><span>Grid</span><b>$m.q($p.grid, True)</b></div>
+      </div>
+    </div>
+    #else
+    <div class="placeholder"><span>No solar data. Write <code>solar.json</code> from your inverter (see README).</span></div>
+    #end if
+  </article>
+
+  #set $ea = $m.earth
+  <article class="tile span-2 earth" data-tile="earth">
+    <div class="earth-map">
+      $head('Earth daylight', 'now')
+      <svg viewBox="0 0 360 180" class="map" role="img" aria-label="Day and night on Earth now">
+        <rect width="360" height="180" class="sea"/>
+        <image href="world.svg" width="360" height="180"/>
+        <path d="$ea.get('night', '')" class="night"/>
+        <circle cx="$ea.get('sun_x', 0)" cy="$ea.get('sun_y', 0)" r="5" class="subsolar"/>
+        <circle cx="$ea.get('stn_x', 0)" cy="$ea.get('stn_y', 0)" r="2.6" class="station"/>
+      </svg>
+    </div>
+    $stats($ea.get('stats', []))
+  </article>
+</section>
+
+## ---------------------------------------------------------------- air · ground · events
+<h2 class="section" style="--c:#7bd389"><span>Air · ground · events</span></h2>
+<section class="grid" data-grid="air">
+
+  #set $a = $m.air
+  <article class="tile span-2" data-tile="air">
+    $head('Air quality', '<span class="badge">' + $m.e($a.get('badge', '')) + '</span>')
+    <div class="gases">
+    #for $g in $a.get('gases', [])
+      <div class="gas"><span class="gas-k">$g.k</span><div class="gas-bar"><div#if $g.over# class="over"#end if# style="width:$g.pct%"></div></div><span class="gas-v">$g.v <i>$g.u</i></span></div>
+    #end for
+    </div>
+    <span class="foot">Bars show % of WHO 24 h guideline (O₃: 8 h); AOD on a 0–0.5 scale.</span>
+  </article>
+
+  <article class="tile" data-tile="pollen">
+    $head('Pollen', $a.get('pollen_note') or 'risk')
+    #for $pl in $a.get('pollen', [])
+    <div class="pollen">
+      <div class="pollen-h"><span>$pl.k</span><span class="mono">$m.e($pl.v)</span></div>
+      <div class="pollen-s">#for $i in range(4)#<span class="#if $i < $pl.n then 'on%d' % $i else ''#"></span>#end for#</div>
+    </div>
+    #end for
+  </article>
+
+  #set $pt = $m.plant
+  <article class="tile" data-tile="plant">
+    $head('Plant &amp; soil', 'today')
+    <div class="pair">
+      <div class="big"><span class="big-v">$pt.get('vpd', '—')</span><span class="big-k">VPD kPa</span></div>
+      <div class="big"><span class="big-v">$m.q($pt.get('et'))</span><span class="big-k">ET $m.ul($pt.get('et'))</span></div>
+    </div>
+    $stats($pt.get('stats', []))
+  </article>
+
+  #set $l = $m.lightning
+  <article class="tile" data-tile="lightning">
+    $head('Lightning', $m.e($l.get('sensor', '')))
+    <div class="big big-xl"><span class="big-v">$l.get('count', '—')</span><span class="big-k">$l.get('status', '')</span></div>
+    $stats($l.get('stats', []))
+  </article>
+
+  #set $qk = $m.quake
+  <article class="tile" data-tile="quake">
+    $head('Earthquake', 'USGS · ' + $qk.get('mode', 'latest') if $qk.get('available') else 'USGS')
+    #if $qk.get('available')
+    <div class="big big-xl row"><span class="big-v red">$qk.mag</span><span class="big-k">magnitude · $qk.get('class', '')</span></div>
+    $stats($qk.get('stats', []))
+    #else
+    <div class="placeholder">No earthquake data yet.</div>
+    #end if
+  </article>
+
+  #if $m.radar.get('url')
+  <article class="tile span-2 radar-tile" data-tile="radar">
+    $head('Radar', 'live')
+    <iframe class="radar" src="$m.radar.url" loading="lazy" title="Weather radar" referrerpolicy="no-referrer"></iframe>
+  </article>
+  #end if
+</section>
+</main>
+
+#set $ft = $m.footer
+<footer class="foot-bar">
+  <span>Station up $ft.get('station_up', '—') · server up $ft.get('server_up', '—')</span>
+  <div class="units" data-f="units" hidden>
+    <div class="seg" data-sys="wind"><button type="button" data-val="mile_per_hour">mph</button><button type="button" data-val="km_per_hour">km/h</button></div>
+    <div class="seg" data-sys="pressure"><button type="button" data-val="inHg">inHg</button><button type="button" data-val="mbar">hPa</button></div>
+    <div class="seg" data-sys="rain"><button type="button" data-val="inch">in</button><button type="button" data-val="mm">mm</button></div>
+    <button type="button" class="reset-layout" data-f="reset-layout" hidden>Reset layout</button>
+  </div>
+  <span>weewx $ft.get('weewx', '') · Python $ft.get('python', '') · $m.e($ft.get('os', ''))</span>
+</footer>
+</div>
+<script id="m-units" type="application/json">$m.units_json</script>
+<script src="$m.asset('meridian.js')" defer></script>
+</body>
+</html>

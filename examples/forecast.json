@@ -1,0 +1,74 @@
+{
+  "generated": 1796154580,
+  "source": "open-meteo",
+  "units": {
+    "temperature": "degree_C",
+    "speed": "km_per_hour"
+  },
+  "current": {
+    "code": 3,
+    "condition": "Overcast",
+    "cloud_cover": 100,
+    "is_day": 1
+  },
+  "outlook": "dry until 22:00",
+  "next3h": {
+    "tmin": 3.9,
+    "tmax": 5.2,
+    "wind": 9.7,
+    "wind_dir": 158,
+    "gust": 12.9
+  },
+  "days": [
+    {
+      "date": "2026-12-01",
+      "code": 3,
+      "condition": "Overcast",
+      "lo": -1.1,
+      "hi": 9.5,
+      "pop": 10,
+      "wind": 17.4,
+      "wind_dir": 315
+    },
+    {
+      "date": "2026-12-02",
+      "code": 3,
+      "condition": "Overcast",
+      "lo": 0.8,
+      "hi": 6.4,
+      "pop": 20,
+      "wind": 13.7,
+      "wind_dir": 290
+    },
+    {
+      "date": "2026-12-03",
+      "code": 61,
+      "condition": "Light rain",
+      "lo": 2.1,
+      "hi": 8.2,
+      "pop": 70,
+      "wind": 15.0,
+      "wind_dir": 225
+    },
+    {
+      "date": "2026-12-04",
+      "code": 1,
+      "condition": "Mainly clear",
+      "lo": -3.4,
+      "hi": 4.0,
+      "pop": 0,
+      "wind": 22.1,
+      "wind_dir": 300
+    },
+    {
+      "date": "2026-12-05",
+      "code": 2,
+      "condition": "Partly cloudy",
+      "lo": -5.0,
+      "hi": 2.6,
+      "pop": 5,
+      "wind": 9.8,
+      "wind_dir": 260
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "generated": 1796154580,
+  "source": "usgs",
+  "quake": {"mag": 2.6, "place": "Antofagasta, Chile", "time": 1796150928, "depth_km": 118.8, "distance_km": 6945.9, "lat": -23.65, "lon": -70.4, "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000example"}
+}
